@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FotoSentezLab — Bitki Fotosentez (FvCB C3/C4), Işık Tepkisi &amp; Stoma İletkenliği Simülatörü</title>
+  <meta name="description" content="Client-side plant ecophysiology simulator implementing Farquhar-von Caemmerer-Berry C3/C4 photosynthesis, Bernacchi leaf temperature kinetics, and Medlyn optimal stomatal conductance." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-emblem" aria-hidden="true">
+        <svg width="26" height="26" viewBox="0 0 26 26" fill="none">
+          <path d="M5 20C5 10 12 4 21 5C20 14 14 21 5 20Z" fill="#dcfce7" stroke="#15803d" stroke-width="2" />
+          <path d="M5 20L17 9" stroke="#15803d" stroke-width="1.8" stroke-linecap="round" />
+        </svg>
+      </div>
+      <div>
+        <h1>FotoSentezLab</h1>
+        <p class="subtitle">Bitki Fizyolojisi · Farquhar–von Caemmerer–Berry C3/C4, Bernacchi Sıcaklık Kinetiği &amp; Medlyn Stoma İletkenliği</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <select id="speciesSelect" class="select-compact" aria-label="Bitki türü seçimi">
+        <option value="wheat">Triticum aestivum — Buğday (C3)</option>
+        <option value="maize">Zea mays — Mısır (C4)</option>
+        <option value="arabidopsis">Arabidopsis thaliana — Model (C3)</option>
+        <option value="olive">Olea europaea — Zeytin / Kurakçıl (C3)</option>
+      </select>
+      <button type="button" id="btnLoadSample" class="btn btn-primary">Örnek Bitki Yükle</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Left Column: Environment & Biochemical Controls -->
+    <aside class="sidebar">
+      <section class="card">
+        <div class="card-head">
+          <h2>1. Tür Profili &amp; Çevresel Koşullar</h2>
+          <span class="pill" id="pathwayPill">C3 Yolağı</span>
+        </div>
+        <p class="species-desc" id="speciesDesc">—</p>
+
+        <div class="slider-stack">
+          <div class="slider-item">
+            <div class="slider-head">
+              <label for="ppfdRange">Işık Şiddeti (PPFD)</label>
+              <strong id="ppfdVal">1200 µmol m⁻²s⁻¹</strong>
+            </div>
+            <input type="range" id="ppfdRange" min="0" max="2000" step="25" value="1200" />
+          </div>
+
+          <div class="slider-item">
+            <div class="slider-head">
+              <label for="caRange">Atmosferik CO₂ (Cₐ)</label>
+              <strong id="caVal">420 µmol mol⁻¹</strong>
+            </div>
+            <input type="range" id="caRange" min="100" max="1000" step="10" value="420" />
+          </div>
+
+          <div class="slider-item">
+            <div class="slider-head">
+              <label for="tempRange">Yaprak Sıcaklığı (Tₗ)</label>
+              <strong id="tempVal">25.0 °C</strong>
+            </div>
+            <input type="range" id="tempRange" min="5" max="45" step="0.5" value="25" />
+          </div>
+
+          <div class="slider-item">
+            <div class="slider-head">
+              <label for="vpdRange">Buhar Basıncı Açığı (VPD)</label>
+              <strong id="vpdVal">1.5 kPa</strong>
+            </div>
+            <input type="range" id="vpdRange" min="0.4" max="4.0" step="0.1" value="1.5" />
+          </div>
+        </div>
+
+        <div class="card-head sub-head">
+          <h2>2. Biyokimyasal Kapasite (25 °C)</h2>
+        </div>
+
+        <div class="slider-stack">
+          <div class="slider-item">
+            <div class="slider-head">
+              <label for="vcmaxRange">V꜀ₘₐₓ₂₅ (Rubisco Karboksilasyon)</label>
+              <strong id="vcmaxVal">105 µmol m⁻²s⁻¹</strong>
+            </div>
+            <input type="range" id="vcmaxRange" min="30" max="180" step="5" value="105" />
+          </div>
+
+          <div class="slider-item">
+            <div class="slider-head">
+              <label for="jmaxRange">Jₘₐₓ₂₅ (Elektron Taşınımı)</label>
+              <strong id="jmaxVal">185 µmol m⁻²s⁻¹</strong>
+            </div>
+            <input type="range" id="jmaxRange" min="60" max="320" step="5" value="185" />
+          </div>
+        </div>
+
+        <label class="check-row">
+          <input type="checkbox" id="chkCompareC4" checked />
+          <span>C3 vs. C4 (Mısır referansı) karşılaştırma eğrisini göster</span>
+        </label>
+
+        <button type="button" id="btnSimulate" class="btn btn-run">Fotosentez Simülasyonunu Güncelle</button>
+      </section>
+    </aside>
+
+    <!-- Right Column: KPIs, Dual Charts, Physiological Summary -->
+    <section class="content">
+      <div class="kpi-grid">
+        <div class="kpi">
+          <span class="kpi-label">Net Karbon Asimilasyonu (Aₙ)</span>
+          <strong class="kpi-val" id="kpiAn">—</strong>
+          <span class="kpi-sub" id="kpiRegime">Sınırlayıcı: —</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">Stoma İletkenliği (gₛ) &amp; Terleme (E)</span>
+          <strong class="kpi-val" id="kpiGs">—</strong>
+          <span class="kpi-sub" id="kpiTransp">E: — mmol m⁻²s⁻¹</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">İçsel Su Kullanım Verimi (iWUE)</span>
+          <strong class="kpi-val" id="kpiWUE">—</strong>
+          <span class="kpi-sub" id="kpiCiVal">Cᵢ: — µmol mol⁻¹</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">Işık Telafi Noktası (LCP) &amp; Γ*</span>
+          <strong class="kpi-val" id="kpiLCP">—</strong>
+          <span class="kpi-sub" id="kpiGamma">Γ*(Tₗ): — µmol mol⁻¹</span>
+        </div>
+      </div>
+
+      <div class="charts-grid">
+        <section class="card">
+          <div class="card-head">
+            <h2>A–Cᵢ Karbon Tepki Eğrisi (FvCB Modeli)</h2>
+            <div class="export-row">
+              <button type="button" id="btnExportPNG" class="btn btn-outline btn-sm">PNG İndir</button>
+              <button type="button" id="btnExportCSV" class="btn btn-outline btn-sm">CSV İndir</button>
+            </div>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="aciCanvas" width="540" height="360" aria-label="A-Ci fotosentez karbon tepki eğrisi"></canvas>
+            <div id="aciTooltip" class="tooltip hidden" role="status"></div>
+          </div>
+          <p class="caption">Düz yeşil eğri net Aₙ(Cᵢ) yanıtını, kesikli eğriler Rubisco (W꜀), Işık/RuBP (Wⱼ) ve TPU (Wₚ) zarflarını, kırmızı nokta mevcut çalışma noktasını gösterir.</p>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2>Işık Tepki Eğrisi (Aₙ vs. PPFD)</h2>
+            <span class="pill pill-amber" id="amaxPill">Aₘₐₓ —</span>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="lightCanvas" width="540" height="360" aria-label="PPFD ışık tepki eğrisi"></canvas>
+          </div>
+          <p class="caption">Fotosentetik foton akısı yoğunluğuna (PPFD) bağlı net asimilasyon, karanlık solunum (R_d) ve ışık telafi noktası (LCP).</p>
+        </section>
+      </div>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Sıcaklığa Düzeltilmiş Anlık Fizyolojik Parametreler (<span id="paramTempLabel">25.0 °C</span>)</h2>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Parametre</th>
+                <th>Değer</th>
+                <th>Birim</th>
+                <th>Fizyolojik Anlam</th>
+              </tr>
+            </thead>
+            <tbody id="physTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>FotoSentezLab · Farquhar–von Caemmerer–Berry (1980) · Bernacchi (2001) · Medlyn (2011) · © 2026 Sefa Yılmaz · Tüm Hakları Saklıdır (All Rights Reserved)</span>
+  </footer>
+
+  <script src="engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
